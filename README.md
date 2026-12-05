@@ -79,7 +79,23 @@ The firmware uses [PlatformIO](https://platformio.org/) with the Arduino framewo
 | 12 mm passive buzzer + 2N3904 transistor | Sound |
 | 500 mAh LiPo battery + TP4056 charger | Power, charged over USB-C |
 
-The parts cost about $40 in total, and the body is 3D printed. The full wiring is in the schematic: **[docs/schematic.pdf](docs/schematic.pdf)**.
+The parts cost about $40 in total, and the body is 3D printed.
+
+### Schematic
+
+![Willy main schematic](docs/images/schematic.png)
+
+Full-resolution PDF: [docs/schematic.pdf](docs/schematic.pdf). The firmware's pins (`include/config.h`) follow it:
+
+| ESP32-C3 pin | Connected to |
+|---|---|
+| GPIO0, 1, 2, 8 | Edge sensors S1 to S4 (LOW = table under the sensor, HIGH = edge) |
+| GPIO3 | Buzzer transistor Q1 |
+| GPIO4 | Battery voltage through a 100k / 100k divider (reads half the battery voltage) |
+| GPIO5, 6 | Motor driver inputs for motor M1 |
+| GPIO7, 10 | Motor driver inputs for motor M2 |
+| GPIO20, 21 | OLED screen (I2C data and clock) |
+
 
 ## Limitations
 
