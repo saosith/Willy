@@ -1,62 +1,51 @@
 # Willy
 
-Willy is a small desk robot that gets annoyed when I open Instagram, TikTok or YouTube on my phone while I'm supposed to be studying. The longer the app stays open, the angrier he gets: he grumbles, then shouts, then drives around the desk with a siren going. When I close the app, he cheers and calms down.
+A small desk robot that gets upset when I open Instagram, TikTok or YouTube while I'm supposed to be studying, and calms down when I close them.
 
-**Status (2026-12-05):** firmware in progress. Wi-Fi, the phone endpoints, the mood logic and the buzzer sounds compile for the ESP32-C3. The phone side is tested end to end with a laptop stand-in (see below). Parts are on the way, so nothing has run on the robot yet. Face, motors, edge sensors and battery code are next.
+![Willy's animated expressions](faces/expressions_anim.gif)
+
+**Status (2026-12-05):** The firmware for Wi-Fi, the mood rules and the sounds is written and compiles for the ESP32-C3. I tested the phone side with a laptop pretending to be Willy ([see below](#try-it-without-the-robot)). The parts are still shipping, so nothing has run on the robot itself yet. The face, motor, edge sensor and battery code come next.
 
 ## Why I built it
 
-When I study, I keep getting distracted by opening apps that aren't productive, like Instagram, TikTok and YouTube, again and again. I wanted something outside the phone, on my desk, that reacts right away and is hard to ignore. A robot that visibly gets upset is more annoying than a notification (that's the point), and it was a good excuse to build an embedded project from scratch.
+When I study, I keep opening apps that aren't productive, like Instagram, TikTok and YouTube, again and again. A reminder on the phone is easy to swipe away, because it lives on the same screen I'm trying to get away from. So I wanted something outside the phone, sitting on my desk, that reacts the moment I open one of those apps and is hard to ignore. A robot that visibly gets annoyed with me does that better than a notification (which is the whole point). It was also a good excuse to build an embedded project from scratch.
 
-Willy only reacts while Do Not Disturb is on, so he doesn't bother me when I'm not studying.
+I only want this while I'm studying, so Willy only reacts while Do Not Disturb is on. The rest of the time he sleeps.
 
 ## How it works
 
 ```
-iPhone (Shortcuts automations) --HTTP over Wi-Fi--> ESP32-C3 (Willy) --> face, buzzer, motors
+iPhone Shortcuts automation  --(web request over Wi-Fi)-->  Willy (ESP32-C3)  -->  face, sound, motors
 ```
 
-1. iOS has no way for another device to see which app is open. However, the Shortcuts app can run an automation when an app opens or closes, or when Do Not Disturb turns on or off.
-2. Each automation sends one web request to Willy: `/focus/on`, `/focus/off`, `/app/open` or `/app/close`.
-3. Willy keeps track of both and picks a mood:
+iPhones don't let other devices see which app is open, so the phone has to tell Willy. The iOS **Shortcuts** app can run an action by itself when an app opens or closes, or when Do Not Disturb turns on or off. Each of those actions sends a short web request to Willy over Wi-Fi (`/app/open`, `/app/close`, `/focus/on`, `/focus/off`), the same kind of request a browser sends when it opens a page.
 
-| Situation | Mood | Sound |
+Willy keeps track of whether Do Not Disturb is on and whether one of the apps is open. The longer an app stays open, the more upset he gets:
+
+| App open for | Mood | Sound |
 |---|---|---|
-| Do Not Disturb off | Sleeping | silent |
-| DND on, no app open | Watching | short blip when DND turns on |
-| App open 0 to 10 s | Annoyed | slow "hmmm-phh", 3 s apart |
-| App open 10 to 20 s | Angry | "RAAH! RAAH! grrr", 1 to 1.5 s apart |
-| App open over 20 s | Furious | nonstop siren |
-| App just closed | Happy for 3 s | rising "yay" |
+| 0 to 10 s | Annoyed | a slow "hmmm-phh" every 3 s |
+| 10 to 20 s | Angry | "RAAH! RAAH! grrr" with 1 to 1.5 s between |
+| more than 20 s | Furious | a siren with no breaks |
+| (app just closed) | Happy for 3 s | a rising "yay" |
 
-If I reopen an app within 10 minutes, Willy continues from the mood he was in, so closing and reopening the app doesn't reset him. Switching straight from one app to another doesn't calm him down either: he waits 1 s after a close in case another app opens.
+He also remembers his mood for 10 minutes, so closing and quickly reopening the app doesn't reset him. Listen to every sound in [sounds/all_sounds.wav](sounds/all_sounds.wav).
 
-The face animations are drawn at the screen's real 128 x 64 resolution: [faces/expressions_anim.gif](faces/expressions_anim.gif). All sounds are in one preview file: [sounds/all_sounds.wav](sounds/all_sounds.wav).
-
-## Hardware
-
-| Part | Use |
-|---|---|
-| ESP32-C3 SuperMini | Microcontroller with 2.4 GHz Wi-Fi |
-| 61.5 mm (2.42 in) 128 x 64 OLED, SSD1309, I2C | Face |
-| DRV8833 motor driver + 2 N20 gear motors | Driving |
-| 4 TCRT5000 IR sensors | Table-edge detection, one per corner |
-| 12 mm passive buzzer + 2N3904 transistor | Sound |
-| 500 mAh LiPo + TP4056 charger | Power |
-
-Total parts cost is about $40. The body is 3D printed.
+The full explanation, including why those extra rules exist and how the buzzer and edge sensors work, is in **[docs/how-it-works.md](docs/how-it-works.md)**.
 
 ## Try it without the robot
 
-`tools/fake_willy.py` runs on a laptop and answers the phone exactly like the firmware does (same endpoints, same mood logic, same sounds). I used it to set up and test the iPhone automations before the parts arrived.
+Before the parts arrived, I wanted to check that the phone side worked. `tools/fake_willy.py` is a small Python program that pretends to be Willy: it listens for the same four requests, follows the same mood rules, prints every change, and plays Willy's sounds through the laptop speakers.
 
-1. Run `python tools/fake_willy.py`. It prints the laptop's address, for example `http://172.20.10.2:8000`. Add `mute` at the end to run it without sound.
-2. Open the **Shortcuts** app (built into iOS; on my phone it's in the Utilities folder) and go to the **Automation** tab. Make these automations with **Run Immediately** on, each with a **Get Contents of URL** action:
-   - Do Not Disturb turning on: `http://<address>/focus/on`
-   - Do Not Disturb turning off: `http://<address>/focus/off`
-   - App opened (pick the apps): `http://<address>/app/open`
-   - App closed (same apps): `http://<address>/app/close`
-3. Turn on Do Not Disturb and open one of the apps. The terminal prints every request and mood change, and the laptop plays Willy's sounds.
+1. Run `python tools/fake_willy.py`. It prints the laptop's address, for example `http://172.20.10.2:8000`. (Add `mute` at the end to run it without sound.)
+2. On the iPhone, open the **Shortcuts** app (on my phone it's in the Utilities folder) and go to the **Automation** tab. Make four automations, turn on **Run Immediately** for each, and give each a **Get Contents of URL** action with the laptop's address:
+   - Do Not Disturb turns on: `http://<address>/focus/on`
+   - Do Not Disturb turns off: `http://<address>/focus/off`
+   - App is opened (pick your apps): `http://<address>/app/open`
+   - App is closed (same apps): `http://<address>/app/close`
+3. Turn on Do Not Disturb and open one of the apps. The terminal shows each request as it arrives and each mood change.
+
+The phone and laptop have to be on the same network. School and office networks often block devices from reaching each other, so I tested with the laptop connected to my phone's Personal Hotspot.
 
 <p>
   <img src="docs/images/shortcuts_app.jpg" alt="The Shortcuts app in the iPhone Utilities folder" width="220">
@@ -67,33 +56,49 @@ My four automations: one for opening and one for closing any of 9 apps, plus Do 
 
 ![Terminal output of fake_willy.py while testing with an iPhone](docs/images/fake_willy_terminal.png)
 
-A test run over the phone's hotspot. DND on gives WATCH, opening an app gives ANNOYED, then ANGRY after 10 s and FURIOUS after 20 s. Closing it gives RELIEVED, then WATCH. At 13:31:41 the app was reopened about 2 minutes later, and Willy went straight back to FURIOUS (the 10-minute memory).
-
-The phone and laptop must be on the same network. If a school or office network blocks devices from reaching each other, connect the laptop to the phone's Personal Hotspot instead.
+A test run over the hotspot. Turning on Do Not Disturb wakes Willy up (WATCH). Opening an app makes him ANNOYED, then ANGRY 10 s later and FURIOUS 10 s after that. Closing the app makes him happy (RELIEVED) for 3 s. At 13:31:41 I reopened the app about 2 minutes later, and he went straight back to FURIOUS because of the 10-minute memory.
 
 ## Build the firmware
 
-Requires [PlatformIO](https://platformio.org/).
+The firmware uses [PlatformIO](https://platformio.org/) with the Arduino framework.
 
-1. Copy `include/secrets.example.h` to `include/secrets.h` and add your Wi-Fi details. Willy tries home Wi-Fi first, then the phone's hotspot (with **Maximize Compatibility** on, because the ESP32-C3 only has 2.4 GHz Wi-Fi).
-2. Test each part on its own:
-   - `pio run -e bench_wifi -t upload -t monitor`: Wi-Fi, endpoints and moods
-   - `pio run -e bench_buzzer -t upload -t monitor`: buzzer sweep, every sound, mood sounds
-3. Full program: `pio run -e willy -t upload`
+1. Copy `include/secrets.example.h` to `include/secrets.h` and fill in your Wi-Fi. Willy tries home Wi-Fi first and falls back to the phone's hotspot. The ESP32-C3 only has 2.4 GHz Wi-Fi, so on the iPhone turn on **Maximize Compatibility** in the hotspot settings.
+2. Test each part on its own first:
+   - `pio run -e bench_wifi -t upload -t monitor` connects to Wi-Fi and prints every request and mood change.
+   - `pio run -e bench_buzzer -t upload -t monitor` sweeps the buzzer from 500 to 5000 Hz (to find the pitch where it is loudest), then plays every sound.
+3. Upload the full program with `pio run -e willy -t upload`.
 
-The sounds are defined once in `sounds/make_sounds.py`. Running it regenerates the preview WAV and `include/sound_tables.h`, so the robot and the preview always match.
+### Hardware
+
+| Part | What it does |
+|---|---|
+| ESP32-C3 SuperMini | The microcontroller; has 2.4 GHz Wi-Fi built in |
+| 61.5 mm (2.42 in) 128 x 64 OLED (SSD1309, I2C) | The face |
+| DRV8833 motor driver + 2 N20 gear motors | Driving |
+| 4 TCRT5000 IR sensors | Seeing the table edge, one per corner |
+| 12 mm passive buzzer + 2N3904 transistor | Sound |
+| 500 mAh LiPo battery + TP4056 charger | Power, charged over USB-C |
+
+The parts cost about $40 in total, and the body is 3D printed.
 
 ## Limitations
 
-- **Willy only knows when an app opens or closes.** iOS gives Shortcuts nothing about what happens inside an app. Switching tabs, watching Reels or just replying to a message all look the same to Willy.
-- **The phone has to tell Willy.** An iPhone does not let other devices see which app is open. The only detailed API (Screen Time) needs a paid Apple Developer account ($99 per year, more than the whole robot), and it reports time per app, not what is on screen.
-- **Same network required.** The phone and Willy must be on the same Wi-Fi or hotspot. School networks often block device-to-device traffic or need a sign-in page, which the ESP32 can't complete.
-- **It's self-enforced.** I can turn the automations off whenever I want. Willy works because I want him to.
-- **Willy has to be reachable.** If he's off, the phone shows a "could not connect" error each time an automation runs.
+The biggest limitation comes from iOS. Shortcuts only tells Willy when an app opens or closes; it says nothing about what I do inside the app. Switching tabs inside Instagram doesn't send anything, so watching Reels and replying to a friend's message look the same to Willy. There is no free way around this on an iPhone. The Screen Time API needs the paid developer account ($99 per year, more than the whole robot), and even that only reports how long each app was used.
+
+Because the phone has to send the messages, Willy and the phone also have to be on the same network. Many school networks block devices from talking to each other or need a sign-in page, which the ESP32 can't complete, so I use my phone's hotspot as a backup. If Willy is switched off, the phone shows a "could not connect" error every time an automation runs.
+
+Finally, the whole system is self-enforced. I can turn the automations off whenever I want, so Willy only works because I want him to.
 
 ## What could improve it
 
-- **If iOS allowed it, Willy could track the phone directly.** If a device could subscribe to foreground-app events (or the Screen Time API were free), Willy could connect over Bluetooth Low Energy. That would remove the Wi-Fi, the Shortcuts automations and the network problems, and he would work anywhere.
-- **Android port.** Android lets an app read which app is in the foreground (with the user's permission), so a small Android app could send the events over Bluetooth with no automations needed.
-- **Excuse button.** A Back Tap shortcut that sends `/app/close` for when I open an app for a good reason.
-- **Measured numbers.** Once the robot is built, I'll measure the delay from opening an app to Willy moving, and the battery life.
+If iOS let another device see which app is in the foreground, Willy could track the phone directly. He could connect to the phone over Bluetooth Low Energy instead of Wi-Fi, which would remove the Shortcuts automations and the network problems at the same time, and he would work anywhere I study. With more detail from the phone, he could even react to how long I've been scrolling instead of just how long the app has been open.
+
+Android already allows this: with the user's permission, an app can read which app is in the foreground. So a small Android app could send the events to Willy over Bluetooth with no automations at all.
+
+Smaller ideas for the current version:
+- An "excuse" button for when I open an app for a good reason. iPhones can run a shortcut when you double-tap the back of the phone (Back Tap), and that shortcut could send `/app/close`.
+- Once the robot is built, I'll measure how long it takes from opening an app to Willy reacting, and how long the battery lasts.
+
+## License
+
+[MIT](LICENSE): you can use, change and share this code, as long as you keep the copyright notice.
