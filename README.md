@@ -79,7 +79,7 @@ The firmware uses [PlatformIO](https://platformio.org/) with the Arduino framewo
 | 12 mm passive buzzer + 2N3904 transistor | Sound |
 | 500 mAh LiPo battery + TP4056 charger | Power, charged over USB-C |
 
-The parts cost about $40 in total, and the body is 3D printed.
+The parts cost about $40 in total, and the body is 3D printed. The full wiring is in the schematic: **[docs/schematic.pdf](docs/schematic.pdf)**.
 
 ## Limitations
 

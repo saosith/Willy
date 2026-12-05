@@ -50,6 +50,19 @@ All sounds are defined once in `sounds/make_sounds.py`. Running it rebuilds both
 
 When he gets angry, Willy will drive around in random curves on two small gear motors. To keep him from driving off the desk, there is an infrared sensor at each corner pointing down. Normally the IR light bounces off the table back into the sensor. Past the edge there is nothing to bounce off, so the sensor stops seeing its light, and Willy backs away from that corner. This part is not written yet.
 
+## Wiring
+
+The full schematic is in [schematic.pdf](schematic.pdf). The pins used in the firmware (`include/config.h`) follow it:
+
+| ESP32-C3 pin | Connected to |
+|---|---|
+| GPIO0, 1, 2, 8 | Edge sensors S1 to S4 (LOW = table under the sensor, HIGH = edge) |
+| GPIO3 | Buzzer transistor Q1 |
+| GPIO4 | Battery voltage through a 100k / 100k divider (reads half the battery voltage) |
+| GPIO5, 6 | Motor driver inputs for motor M1 |
+| GPIO7, 10 | Motor driver inputs for motor M2 |
+| GPIO20, 21 | OLED screen (I2C data and clock) |
+
 ## Code layout
 
 | File | What it does |
